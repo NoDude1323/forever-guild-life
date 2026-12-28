@@ -1,4 +1,4 @@
-Forever Guild Life 0.3.0 – Testversion
+Forever Guild Life 0.8.2 - Testversion
 Installation: Ordner ForeverGuildLife nach World of Warcraft/_forever_/Interface/AddOns kopieren.
 Im Spiel /reload, danach /fgl oder den FGL-Tab am Gildenfenster nutzen.
 Mitglieder: Gildenliste, Suche, Online-Filter, klickbare Spalten. Linksklick flüstert; Rechtsklick lädt ein.
@@ -54,3 +54,7 @@ Die Levelbereiche sind vorläufig; neue Forever-spezifische Dungeons und Live-AP
 0.7.4: Rechtsklick auf ein Rezept oeffnet Details mit nativen WoW-Item-/Spell-Tooltips und lokal eingelesenen Materialien. Eigene Berufsfenster nach dem Update erneut oeffnen. Materialien noch nicht gildenweit synchronisiert, Auftragsbutton deaktiviert.
 
 0.8.0: Gildenwerkstatt. Rezept per Rechtsklick beauftragen, Anzahl Herstellungen (Materialbedarf wird multipliziert), Bemerkung. Auftraege uebernehmen, freigeben, erledigen, Auftraggeber kann stornieren. Gildenweite dezentrale Synchronisierung und lokale Speicherung; fremde Materialdaten bei Bedarf. Bei gleichzeitiger Uebernahme entscheidet die synchronisierte Version deterministisch; kein zentraler Sperrserver. Erledigte/stornierte Auftraege bleiben 30 Tage. Herstellung/Bankablage manuell.
+
+0.8.1: Eigenes mehrzeiliges, scrollbares Beschreibungsfeld bei Terminen. Statusmeldungen sind separat, Beschreibung wird auch bei unvollstaendiger Teilnehmerliste angezeigt.
+
+0.8.2: Kalenderantworten sicher fuer den eigenen Teilnehmer aendern, auch bei Bearbeitungsrechten. Beim Schliessen des Hauptfensters wird das Termindetail geschlossen.

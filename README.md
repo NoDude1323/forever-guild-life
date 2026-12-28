@@ -2,13 +2,13 @@
 
 A lightweight guild-management and community addon for **World of Warcraft: Forever**. Plan group activities, coordinate guild members and organize crafting orders without leaving the game.
 
-**Status: 0.8.0 – public beta.** Feedback and bug reports are welcome!
+**Status: 0.8.2 – public beta.** Feedback and bug reports are welcome!
 
 ## Features
 
 - Guild roster with search, filters, class colors and primary/secondary roles.
 - Dungeon level ranges and eligible guild members.
-- Upcoming guild events, attendance, available places and group-role overview. Event creation and editing use the native WoW calendar.
+- Upcoming guild events, attendance, available places and group-role overview. Scrollable event descriptions and own responses; event creation and editing use the native WoW calendar.
 - Guild profession and recipe directory, automatic local recipe scanning, native item and reagent tooltips.
 - Guild workshop: request crafting, specify crafts and notes, calculate reagents, claim, release, complete or cancel orders.
 - Automatic guild-only addon messaging; no external service. Workshop orders are stored locally and synchronized between FGL users.

@@ -3,6 +3,7 @@ local T=F.T
 local C=C_Calendar
 local panel,form,detail,rows,body,scroll,notice,header,summary,editBtn,yesBtn,maybeBtn,noBtn,saveBtn,kindBtn
 local titleBox,dateBox,timeBox,descBox
+local descriptionScroll,descriptionBody,descriptionText,descriptionValue
 local current,editing,pending,owned,formKind
 local dungeonContext,formHint,nativeBtn
 local dungeonInfo,roleInfo,dungeonBtn,picker
@@ -105,7 +106,7 @@ local function readInvites(e)
             local name=str(v.name)
             if name~="" then
                 local st=num(v.inviteStatus,-1)
-                out[#out+1]={name=name,class=str(v.classFilename),status=st,mine=F.Public(v.inviteIsMine) and v.inviteIsMine==true,mod=str(v.modStatus)}
+                out[#out+1]={name=name,index=i,class=str(v.classFilename),status=st,mine=F.Public(v.inviteIsMine) and v.inviteIsMine==true,mod=str(v.modStatus)}
             end
         end
     end
@@ -158,7 +159,9 @@ end
 local function saveCount(e,list,details)
     local yes=0
     for _,v in ipairs(list) do if v.status==1 or v.status==3 or v.status==6 then yes=yes+1 end end
-    local desc=details and str(details.description) or ""
+    local old=countCache[eventKey(e)]
+    local desc=details and F.Value(details.description,"string",nil)
+    if desc==nil and old and not old.stale then desc=old.description end
     countCache[eventKey(e)]={count=yes,participants=list,description=desc,at=GetTime()}
 end
 function F.CalendarYesCount(e)
@@ -198,7 +201,7 @@ function F.CancelCalendarCounts()
 end
 function F.StartCalendarCounts(overview)
     F.CancelCalendarCounts()
-    if F.demo or nativeOpen() or (panel and panel:IsShown()) or not C_Calendar or (InCombatLockdown and InCombatLockdown()) then return end
+    if F.demo or pending or nativeOpen() or (panel and panel:IsShown()) or not C_Calendar or (InCombatLockdown and InCombatLockdown()) then return end
     C=C_Calendar
     local n=now();local shown=tablevalue(F.Safe(C.GetMonthInfo,0))
     if n and shown and (shown.month~=n.month or shown.year~=n.year) then call(C.SetAbsMonth,n.month,n.year) end
@@ -315,16 +318,76 @@ local function actions(enabled)
     nativeBtn:SetEnabled(not F.demo and not pending)
     yesBtn:SetEnabled(false);maybeBtn:SetEnabled(false);noBtn:SetEnabled(false)
 end
+-- Keep event information separate from transient loading/response messages.
+local function setDescription(value,reset)
+    if not descriptionText or (not reset and descriptionValue==value) then return end
+    descriptionValue=value
+    local text=value
+    if text==nil then text=T("Beschreibung wird geladen...","Loading description...")
+    elseif text:match("^%s*$") then text=T("Keine Beschreibung hinterlegt.","No description provided.") end
+    descriptionText:SetHeight(0)
+    descriptionText:SetText(text)
+    local height=math.max(1,math.ceil(descriptionText:GetStringHeight())+4)
+    descriptionText:SetHeight(height)
+    descriptionBody:SetHeight(math.max(descriptionScroll:GetHeight(),height))
+    if descriptionScroll.UpdateScrollChildRect then F.Safe(descriptionScroll.UpdateScrollChildRect,descriptionScroll) end
+    descriptionScroll:SetVerticalScroll(0)
+end
+-- Choose an action for the player's own invite only. Editing rights are not
+-- evidence that the player created the event. Never use RemoveEvent here.
+local function ownResponse(e,list)
+    local status=num(e.inviteStatus,7)
+    local own
+    for _,v in ipairs(list) do
+        if v.mine then
+            if own then return status,nil end
+            own=v;status=v.status
+        end
+    end
+    return status,own
+end
+local function responseAction(e,list,which)
+    local status,own=ownResponse(e,list)
+    local sign=num(e.inviteType,1)==1
+    local accepted=status==1 or status==3 or status==6
+    local tentative=status==5 or status==8
+    local declined=status==2 or status==4
+    if which=="yes" and accepted or which=="maybe" and tentative or which=="no" and (declined or sign and not accepted and not tentative) then return nil end
+    if which=="no" and own and own.mod=="CREATOR" then return nil end
+    if which=="yes" and sign and (status==7 or status==0 or declined) then return C.EventSignUp,"EventSignUp" end
+    -- A moderator can change their own invite only to a status offered by
+    -- the calendar API. Re-read the invite index when the button is clicked.
+    if own and own.index and F.Safe(C.EventCanEdit)==true and type(C.EventSetInviteStatus)=="function" then
+        local options=tablevalue(F.Safe(C.EventGetStatusOptions,own.index))
+        if options then
+            local allowed={}
+            for _,option in ipairs(options) do
+                if tablevalue(option) then local id=num(option.status,nil);if id then allowed[id]=true end end
+            end
+            local choices=which=="yes" and {1,6,3} or which=="maybe" and {8,5} or {2,4}
+            for _,id in ipairs(choices) do
+                if allowed[id] then return C.EventSetInviteStatus,"EventSetInviteStatus",own.index,id end
+            end
+        end
+    end
+    -- These are response APIs, not event deletion APIs.
+    if which=="yes" then
+        return C.EventAvailable,"EventAvailable"
+    elseif which=="maybe" then return C.EventTentative,"EventTentative"
+    elseif which=="no" then return C.EventDecline,"EventDecline" end
+end
 local function render()
     if not panel or not panel:IsShown() or not detail:IsShown() or not current then return end
     header:SetText(current.title)
     if F.demo then
         local list={{name="Aelira",class="MAGE",status=6},{name="Thorgar",class="WARRIOR",status=3},{name="Mirella",class="PRIEST",status=8},{name="Veyron",class="ROGUE",status=2}}
-        setParticipants(list);summary:SetText(current.date.."  |  "..T("Teilnehmer: 4 (Demo)","Participants: 4 (demo)"));actions(false);message(T("Demo: keine Kalenderänderungen.","Demo: no calendar changes."));return
+        setDescription("");setParticipants(list);summary:SetText(current.date.."  |  "..T("Teilnehmer: 4 (Demo)","Participants: 4 (demo)"));actions(false);message(T("Demo: keine Kalenderänderungen.","Demo: no calendar changes."));return
     end
     if nativeOpen() then actions(false);message(T("Bitte den normalen WoW-Kalender schließen.","Please close the native WoW calendar."));return end
     local e=info()
     if not match(e,current) or not owned or not same(owned,current) then actions(false);message(T("Kalenderdetails nicht geöffnet. WoW-Kalender nutzen oder /fgl event.","Calendar details not open. Use WoW calendar or /fgl event."));return end
+    local liveDescription=F.Value(e.description,"string",nil)
+    if liveDescription~=nil then setDescription(liveDescription) end
     local list=readInvites(e)
     local cached=countCache[eventKey(current)]
     local n=num(F.Safe(C.GetNumInvites),nil) or num(F.Safe(C.EventGetNumInvites),nil)
@@ -344,32 +407,30 @@ local function render()
     updateDungeonInfo(list,str(e.description))
     if F.Refresh then F.Refresh() end
     local countYes,countMaybe,countNo=0,0,0
-    local myStatus=num(e.inviteStatus,7)
     for _,v in ipairs(list) do
-        if v.status==1 or v.status==3 or v.status==6 then countYes=countYes+1 elseif v.status==8 or v.status==5 then countMaybe=countMaybe+1 elseif v.status==2 then countNo=countNo+1 end
-        if v.mine then myStatus=v.status end
+        if v.status==1 or v.status==3 or v.status==6 then countYes=countYes+1 elseif v.status==8 or v.status==5 then countMaybe=countMaybe+1 elseif v.status==2 or v.status==4 then countNo=countNo+1 end
     end
-    local can=F.Safe(C.EventCanEdit)==true
     local locked=F.Public(e.isLocked) and e.isLocked==true
     local typ=str(e.calendarType)
     local n=now();local nstamp=timeStamp(n);local started=nstamp and current.sort<=nstamp
     local allowed=not pending and not writeBlocked and not locked and not started and typ=="GUILD_EVENT"
     nativeBtn:SetEnabled(not pending)
-    local sign=num(e.inviteType,1)==1
     local eligible,minLevel=levelAllowed(current,str(e.description))
-    local canAnswer=allowed and eligible and (not sign or myStatus==7 or myStatus==0)
-    yesBtn:SetEnabled(canAnswer and myStatus~=1 and myStatus~=6 and myStatus~=3)
-    maybeBtn:SetEnabled(canAnswer and myStatus~=8)
-    noBtn:SetText(sign and T("Abmelden","Withdraw") or T("Absagen","Decline"))
-    -- For sign-up events only non-editors can withdraw, never remove an event as organizer.
-    noBtn:SetEnabled(allowed and (not sign and myStatus~=2 or sign and not can and (myStatus==1 or myStatus==3 or myStatus==6 or myStatus==8 or myStatus==5)))
+    local yesAction=responseAction(e,list,"yes")
+    local maybeAction,maybeAPI,maybeIndex,maybeStatus=responseAction(e,list,"maybe")
+    local noAction=responseAction(e,list,"no")
+    yesBtn:SetEnabled(allowed and eligible and type(yesAction)=="function")
+    maybeBtn:SetText(maybeStatus==5 and T("Ersatz","Standby") or T("Vielleicht","Tentative"))
+    maybeBtn:SetEnabled(allowed and eligible and type(maybeAction)=="function")
+    noBtn:SetText(T("Absagen","Decline"))
+    noBtn:SetEnabled(allowed and type(noAction)=="function")
     summary:SetText(current.date.."  |  "..T("Zusagen","Yes")..": "..countYes.."   "..T("Vielleicht/Ersatz","Maybe/standby")..": "..countMaybe.."   "..T("Absagen","No")..": "..countNo)
     if not pending then
         if writeBlocked then message(T("Anmeldung blockiert. Bitte den WoW-Kalender nutzen.","Response blocked. Please use WoW calendar."))
                 elseif started then message(T("Termin hat bereits begonnen. WoW-Kalender nutzen.","Event has already started. Use WoW calendar."))
-        elseif not eligible then message(T("Anmeldung in FGL erst ab Level ","FGL sign-up from level ")..minLevel..". "..(str(e.description)~="" and (T("Beschreibung: ","Description: ")..str(e.description)) or ""))
+        elseif not eligible then message(T("Anmeldung in FGL erst ab Level ","FGL sign-up from level ")..minLevel..".")
         elseif n and #list<n then message(T("Teilnehmerdaten teilweise geladen.","Participant data partially loaded."))
-        else message(str(e.description)~="" and (T("Beschreibung: ","Description: ")..str(e.description)) or T("Kalenderdaten geladen.","Calendar data loaded.")) end
+        else message(T("Kalenderdaten geladen.","Calendar data loaded.")) end
     end
 end
 local function openItem(item)
@@ -413,22 +474,27 @@ local function answer(which)
         local eligible,min=levelAllowed(current,str(e.description))
         if not eligible then message(T("Anmeldung in FGL erst ab Level ","FGL sign-up from level ")..min..".");return end
     end
-    local sign=num(e.inviteType,1)==1
-    local fn,apiName
-    if which=="yes" then fn=sign and C.EventSignUp or C.EventAvailable;apiName=sign and "EventSignUp" or "EventAvailable"
-    elseif which=="maybe" then fn=C.EventTentative;apiName="EventTentative"
-    elseif which=="no" then
-        if sign then
-            if F.Safe(C.EventCanEdit)~=false then return end
-            fn=C.RemoveEvent;apiName="RemoveEvent"
-        else fn=C.EventDecline;apiName="EventDecline" end
-    end
+    local nstamp=timeStamp(now())
+    if nstamp and current.sort<=nstamp then return end
+    local list=readInvites(e)
+    local fn,apiName,inviteIndex,targetStatus=responseAction(e,list,which)
     if not fn then message(T("Aktion wird vom Client nicht unterstützt.","Action not supported by client."));return end
     writeTrace={};writing=true;trace("BEGIN response")
     pending={kind="answer"};render();message(T("Antwort wird an den Kalender gesendet...","Sending response to calendar..."))
-    if not writeCall(apiName,fn) then pending=nil;writing=false;render();message(T("Anmeldung nicht bestätigt. /fgl write","Response not confirmed. /fgl write"));return end
     local token=pending
-    C_Timer.After(2,function() if pending==token then pending=nil;writing=false;render();message(T("Aktuellen Status in der Teilnehmerliste prüfen.","Check current status in participant list.")) end end)
+    local ok
+    if inviteIndex then ok=writeCall(apiName,fn,inviteIndex,targetStatus) else ok=writeCall(apiName,fn) end
+    if not ok then pending=nil;writing=false;render();message(T("Anmeldung nicht bestätigt. /fgl write","Response not confirmed. /fgl write"));return end
+    C_Timer.After(2,function()
+        if pending~=token then return end
+        pending=nil;writing=false
+        if panel and not panel:IsShown() then
+            closeOwned();current=nil;editing=false;dungeonContext=nil;F.MarkCalendarStale()
+            if F.RefreshCalendarAfterNative then F.RefreshCalendarAfterNative() end
+        else
+            render();message(T("Aktuellen Status in der Teilnehmerliste prüfen.","Check current status in participant list."))
+        end
+    end)
 end
 local function setForm(dungeon)
     editing=false;dungeonContext=dungeon
@@ -462,6 +528,14 @@ function F.CalendarEventDebug()
     local visibleRows=0;for _,r in ipairs(rows or {}) do if r:IsShown() then visibleRows=visibleRows+1 end end
     print("FGL native frames: calendar="..tostring(CalendarFrame and F.Safe(CalendarFrame.IsVisible,CalendarFrame))..", create="..tostring(CalendarCreateEventFrame and F.Safe(CalendarCreateEventFrame.IsVisible,CalendarCreateEventFrame))..", view="..tostring(CalendarViewEventFrame and F.Safe(CalendarViewEventFrame.IsVisible,CalendarViewEventFrame)))
     print("FGL participants: cache="..tostring(cached and #(cached.participants or {}) or 0)..", displayed="..#lastParticipants..", rows="..visibleRows..", live="..tostring(C and (num(F.Safe(C.GetNumInvites),nil) or num(F.Safe(C.EventGetNumInvites),nil)) or "-"))
+    if sameEvent then
+        local list=readInvites(e)
+        local status,own=ownResponse(e,list)
+        local _,yesAPI=responseAction(e,list,"yes")
+        local _,maybeAPI=responseAction(e,list,"maybe")
+        local _,noAPI=responseAction(e,list,"no")
+        print("FGL response: status="..tostring(status)..", inviteType="..tostring(num(e.inviteType,-1))..", own="..tostring(own~=nil)..", mod="..tostring(own and own.mod or "-")..", yes="..tostring(yesAPI)..", maybe="..tostring(maybeAPI)..", no="..tostring(noAPI))
+    end
     print("FGL rights: edit="..tostring(can)..", contextEdit="..tostring(eventPerm.edit)..", contextRemove="..tostring(eventPerm.remove)..", position="..tostring(eventPerm.position)..", type="..typ..", blocked="..tostring(writeBlocked))
 end
 local function nativeManage()
@@ -523,27 +597,36 @@ local function showDungeonPicker()
 end
 local function build(parent)
     if panel then return end
-    panel=CreateFrame("Frame",nil,parent,"BackdropTemplate");panel:SetSize(670,465);panel:SetPoint("CENTER");panel:SetFrameLevel(parent:GetFrameLevel()+30);panel:EnableMouse(true)
+    panel=CreateFrame("Frame",nil,parent,"BackdropTemplate");panel:SetSize(670,565);panel:SetPoint("CENTER");panel:SetFrameLevel(parent:GetFrameLevel()+30);panel:EnableMouse(true)
     panel:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border",edgeSize=24,insets={left=6,right=6,top=6,bottom=6}});panel:SetBackdropColor(.20,.15,.10,1)
     local opaque=panel:CreateTexture(nil,"BACKGROUND",nil,-8);opaque:SetPoint("TOPLEFT",6,-6);opaque:SetPoint("BOTTOMRIGHT",-6,6);opaque:SetColorTexture(.085,.061,.045,1)
     header=makeLabel(panel,"",20,-15,595,27,true)
     button(panel,"X",625,-12,28,26,function() if not pending then panel:Hide() else message(T("Bitte auf die Kalenderantwort warten.","Please wait for calendar response.")) end end)
-    notice=makeLabel(panel,"",20,-401,630,50);notice:SetWordWrap(true);notice:SetTextColor(.85,.75,.49)
+    notice=makeLabel(panel,"",20,-501,630,50);notice:SetWordWrap(true);notice:SetTextColor(.85,.75,.49)
     detail=CreateFrame("Frame",nil,panel);detail:SetAllPoints()
     form=CreateFrame("Frame",nil,panel);form:SetAllPoints()
     summary=makeLabel(detail,"",20,-47,630,25)
     dungeonInfo=makeLabel(detail,"",20,-77,442,22)
     dungeonBtn=button(detail,T("Dungeon zuordnen","Assign dungeon"),472,-75,178,24,showDungeonPicker)
     roleInfo=makeLabel(detail,"",20,-105,630,22)
-    makeLabel(detail,T("Charakter","Character"),25,-132,245,22)
-    makeLabel(detail,T("Haupt / Zweitrolle","Main / Off role"),270,-132,205,22)
-    makeLabel(detail,"Status",475,-132,150,22)
-    scroll=CreateFrame("ScrollFrame",nil,detail,"UIPanelScrollFrameTemplate");scroll:SetPoint("TOPLEFT",20,-156);scroll:SetSize(610,182)
+    local descriptionLabel=makeLabel(detail,T("Beschreibung","Description"),20,-132,630,20)
+    descriptionLabel:SetTextColor(.85,.75,.49)
+    local descriptionBg=detail:CreateTexture(nil,"BACKGROUND")
+    descriptionBg:SetPoint("TOPLEFT",20,-155);descriptionBg:SetSize(630,74);descriptionBg:SetColorTexture(.16,.12,.085,.85)
+    descriptionScroll=CreateFrame("ScrollFrame",nil,detail,"UIPanelScrollFrameTemplate")
+    descriptionScroll:SetPoint("TOPLEFT",27,-160);descriptionScroll:SetSize(605,62)
+    descriptionBody=CreateFrame("Frame",nil,descriptionScroll);descriptionBody:SetSize(605,62);descriptionScroll:SetScrollChild(descriptionBody)
+    descriptionText=descriptionBody:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+    descriptionText:SetPoint("TOPLEFT",0,0);descriptionText:SetWidth(600);descriptionText:SetJustifyH("LEFT");descriptionText:SetJustifyV("TOP");descriptionText:SetWordWrap(true)
+    makeLabel(detail,T("Charakter","Character"),25,-232,245,22)
+    makeLabel(detail,T("Haupt / Zweitrolle","Main / Off role"),270,-232,205,22)
+    makeLabel(detail,"Status",475,-232,150,22)
+    scroll=CreateFrame("ScrollFrame",nil,detail,"UIPanelScrollFrameTemplate");scroll:SetPoint("TOPLEFT",20,-256);scroll:SetSize(610,182)
     body=CreateFrame("Frame",nil,scroll);body:SetSize(610,1);scroll:SetScrollChild(body);rows={}
-    yesBtn=button(detail,T("Zusagen","Accept"),20,-352,110,27,function() answer("yes") end)
-    maybeBtn=button(detail,T("Vielleicht","Tentative"),137,-352,110,27,function() answer("maybe") end)
-    noBtn=button(detail,T("Absagen","Decline"),254,-352,110,27,function() answer("no") end)
-    nativeBtn=button(detail,T("WoW: Ändern/Löschen","WoW: Edit/Delete"),440,-352,210,27,nativeManage)
+    yesBtn=button(detail,T("Zusagen","Accept"),20,-452,110,27,function() answer("yes") end)
+    maybeBtn=button(detail,T("Vielleicht","Tentative"),137,-452,110,27,function() answer("maybe") end)
+    noBtn=button(detail,T("Absagen","Decline"),254,-452,110,27,function() answer("no") end)
+    nativeBtn=button(detail,T("WoW: Ändern/Löschen","WoW: Edit/Delete"),440,-452,210,27,nativeManage)
     makeLabel(form,T("Titel","Title"),22,-57,130,25);titleBox=edit(form,155,-57,476,31)
     makeLabel(form,T("Datum (TT.MM.JJJJ)","Date (DD.MM.YYYY)"),22,-102,130,25);dateBox=edit(form,155,-102,160,10)
     makeLabel(form,T("Serverzeit","Server time"),340,-102,120,25);timeBox=edit(form,465,-102,100,5)
@@ -551,8 +634,8 @@ local function build(parent)
     kindBtn=button(form,"",155,-146,180,25,function(s) formKind=(formKind+1)%5;s:SetText(eventTypes[formKind]) end)
     makeLabel(form,T("Beschreibung","Description"),22,-190,130,25);descBox=edit(form,155,-190,476,255)
     formHint=makeLabel(form,T("Typ anklicken, um zwischen Raid, Dungeon, PvP, Treffen und Sonstiges zu wechseln.","Click activity to cycle between raid, dungeon, PvP, meeting and other."),22,-236,605,55);formHint:SetWordWrap(true)
-    saveBtn=button(form,T("WoW-Kalender öffnen","Open WoW calendar"),410,-352,230,30,nativeManage)
-    button(form,T("Abbrechen","Cancel"),20,-352,130,30,function() if not pending then panel:Hide() end end)
+    saveBtn=button(form,T("WoW-Kalender öffnen","Open WoW calendar"),410,-452,230,30,nativeManage)
+    button(form,T("Abbrechen","Cancel"),20,-452,130,30,function() if not pending then panel:Hide() end end)
     panel:SetScript("OnHide",function() if picker then picker:Hide() end;if not pending then closeOwned();current=nil;editing=false;dungeonContext=nil;if F.OnCalendarPanelClosed then F.OnCalendarPanelClosed() end end end)
     panel:Hide()
 end
@@ -562,6 +645,7 @@ function F.ShowCalendarEvent(parent,item)
     eventPerm={};current=item;editing=false;form:Hide();detail:Show();panel:Show()
     local cached=countCache[eventKey(item)]
     if cached and cached.stale then cached=nil end
+    setDescription(cached and cached.description or nil,true)
     local list=cached and cached.participants or {}
     scroll:SetVerticalScroll(0);setParticipants(list);actions(false)
     summary:SetText(item.date..(cached and ("  |  "..T("Letzte Abfrage: Zusagen ","Last read: accepted ")..cached.count) or ""))
@@ -575,8 +659,8 @@ function F.NewCalendarEvent(parent,dungeon)
     if not dungeon and not F.demo then nativeManage();return end
     panel:Show();setForm(dungeon)
 end
-function F.CloseCalendarPanel()
-    if pending then return false end
+function F.CloseCalendarPanel(force)
+    if pending and not force then return false end
     if panel then panel:Hide() end
     return true
 end

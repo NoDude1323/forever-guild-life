@@ -1,4 +1,12 @@
 # Forever Guild Life
+## 0.8.2
+- Allow changing one's own event response even with editing rights; never remove an event to decline.
+- Close event detail when the main window closes; preserve the calendar tab.
+
+## 0.8.1
+- Dedicated, scrollable event description above participants; status messages stay separate.
+- Load event descriptions independently of participant completeness.
+
 ## 0.8.0
 - Guild workshop: persistent crafting orders, quantities and notes, claiming, releasing, completion and cancellation.
 - Rate-limited peer-to-peer guild synchronization; deterministic revision conflict resolution.
