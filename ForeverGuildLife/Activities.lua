@@ -1,7 +1,8 @@
 local _,F=...
 local T=F.T
 local prefix="FGLAct1"
-local registered=false
+local registered,loggedIn=false,false
+local offlineGrace=180
 local scope,own,records=nil,nil,{}
 local serial=0
 local lastQuery,lastShare=-1000,-1000
@@ -13,9 +14,11 @@ local function guildKey()
     if not name then return nil end
     return (F.Value(F.Safe(GetRealmName),"string","") or "").."|"..name
 end
+local restoreOwn
 local function checkScope()
     local g=guildKey()
     if g~=scope then scope=g;own=nil;records={};lastQuery,lastShare=-1000,-1000 end
+    if loggedIn and g and not own and not F.demo then restoreOwn(g) end
     return g
 end
 local function notify()
@@ -35,11 +38,58 @@ F.activityKinds={T("Questen","Questing"),T("Farmen","Farming"),"Dungeon","PvP",T
 function F.ActivityZone()
     return clean(F.Value(F.Safe(GetRealZoneText),"string",nil) or F.Value(F.Safe(GetZoneText),"string",""),60) or ""
 end
+-- SavedVariables are written by WoW on logout/reload; an abrupt process crash may lose recent data.
+local function activityStore(g,create)
+    if not g then return nil end
+    local db=F.DB()
+    if type(db.activeActivities)~="table" then
+        if not create then return nil end
+        db.activeActivities={}
+    end
+    if type(db.activeActivities[g])~="table" then
+        if not create then return nil end
+        db.activeActivities[g]={}
+    end
+    return db.activeActivities[g]
+end
+local function identity()
+    local name,guid=F.OwnGuildCharacter()
+    if not name or name=="" then return nil end
+    local charKey=guid and guid~="" and ("guid:"..guid) or ("name:"..key(name))
+    return charKey,name
+end
+local function clearSaved(g,r)
+    local store=activityStore(g,false)
+    if store and r and r.storageKey then store[r.storageKey]=nil end
+end
+local function persistOwn()
+    if not own or not scope or not own.storageKey then return end
+    local store=activityStore(scope,true)
+    store[own.storageKey]={id=own.id,kind=own.kind,title=own.title,zone=own.zone,min=own.min,max=own.max,started=own.started,expires=own.expires,savedAt=clock()}
+end
 local function groupSize()
     local n=F.Value(F.Safe(GetNumGroupMembers),"number",0)
     n=math.max(1,math.min(40,math.floor(n)))
     local max=(n>5 or F.Safe(IsInRaid)==true) and 40 or 5
     return n,max
+end
+restoreOwn=function(g)
+    local charKey,name=identity()
+    if not charKey then return end
+    local store=activityStore(g,false)
+    if not store then return end
+    local saved=store[charKey]
+    if type(saved)~="table" then return end
+    local t=clock()
+    local kind,started,expires,seen=saved.kind,saved.started,saved.expires,saved.savedAt
+    local min,max=saved.min,saved.max
+    if type(kind)~="number" or not F.activityKinds[kind] or type(started)~="number" or type(expires)~="number" or type(seen)~="number" or expires<=t or expires-started>7200 or started>t or seen>t+30 or t-seen>=offlineGrace or type(min)~="number" or type(max)~="number" or min<0 or max<0 or min>60 or max>60 or (min>0 and max>0 and min>max) or type(saved.id)~="string" or not saved.id:match("^"..started..":%d+$") or clean(saved.title,100)~=saved.title or saved.title=="" or type(saved.zone)~="string" or clean(saved.zone,60)~=saved.zone then
+        store[charKey]=nil;return
+    end
+    local size,cap=groupSize()
+    own={id=saved.id,owner=name,mine=true,kind=kind,title=saved.title,zone=saved.zone,min=min,max=max,size=size,cap=cap,started=started,expires=expires,seen=GetTime(),storageKey=charKey}
+    serial=math.max(serial,tonumber(saved.id:match(":(%d+)$")) or 0)
+    lastShare=-1000
 end
 local function send(msg)
     if not registered or not checkScope() or #msg>240 then return false end
@@ -53,6 +103,7 @@ local function share()
     if not checkScope() or not own or own.expires<=clock() then return false end
     own.size,own.cap=groupSize()
     own.seen=GetTime()
+    persistOwn()
     local r=own
     local msg=table.concat({"A",r.id,r.kind,r.started,r.expires,r.min,r.max,r.size,r.cap,r.title,r.zone},"|")
     lastShare=GetTime()
@@ -62,9 +113,9 @@ local function prune()
     checkScope()
     local t=clock()
     local changed=false
-    if own and own.expires<=t then own=nil;changed=true end
+    if own and own.expires<=t then clearSaved(scope,own);own=nil;changed=true end
     for k,r in pairs(records) do
-        if r.expires<=t or GetTime()-r.seen>95 then records[k]=nil;changed=true end
+        if r.expires<=t or GetTime()-r.seen>=offlineGrace then records[k]=nil;changed=true end
     end
     return changed
 end
@@ -83,8 +134,8 @@ function F.ActiveActivities()
 end
 function F.CreateActivity(kind,title,min,max,duration)
     if not checkScope() or F.demo then return false,T("Keine Gilde verfügbar.","No guild available.") end
-    local name=F.OwnGuildCharacter()
-    if not name then return false,T("Charakterdaten fehlen.","Character data unavailable.") end
+    local charKey,name=identity()
+    if not charKey then return false,T("Charakterdaten fehlen.","Character data unavailable.") end
     title=clean(title,100)
     kind=tonumber(kind);min=tonumber(min) or 0;max=tonumber(max) or 0;duration=tonumber(duration)
     if not title or title=="" then return false,T("Bitte eine Aktivität beschreiben.","Enter an activity description.") end
@@ -95,7 +146,8 @@ function F.CreateActivity(kind,title,min,max,duration)
     serial=serial+1
     local t=clock()
     local size,cap=groupSize()
-    own={id=t..":"..serial,owner=name,mine=true,kind=kind,title=title,zone=F.ActivityZone(),min=min,max=max,size=size,cap=cap,started=t,expires=t+duration*60,seen=GetTime()}
+    own={id=t..":"..serial,owner=name,mine=true,kind=kind,title=title,zone=F.ActivityZone(),min=min,max=max,size=size,cap=cap,started=t,expires=t+duration*60,seen=GetTime(),storageKey=charKey}
+    persistOwn()
     local ok=share()
     notify()
     return true,not ok and T("Lokal erstellt, Gildenübertragung noch nicht bestätigt.","Created locally; guild delivery not confirmed yet.") or nil
@@ -104,10 +156,11 @@ function F.EndActivity()
     checkScope()
     if not own then return end
     local id=own.id
-    own=nil;send("X|"..id);notify()
+    clearSaved(scope,own);own=nil;send("X|"..id);notify()
 end
 function F.ActivityRequest()
     if not registered or not checkScope() then return end
+    if own and GetTime()-lastShare>=25 then share();notify() end
     if GetTime()-lastQuery>=20 then lastQuery=GetTime();send("Q") end
 end
 local function positive(v,lo,hi)
@@ -129,12 +182,18 @@ local function decode(msg,sender)
 end
 local frame=CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN");frame:RegisterEvent("CHAT_MSG_ADDON")
-frame:RegisterEvent("GROUP_ROSTER_UPDATE");frame:RegisterEvent("PLAYER_GUILD_UPDATE")
+frame:RegisterEvent("GROUP_ROSTER_UPDATE");frame:RegisterEvent("PLAYER_GUILD_UPDATE");frame:RegisterEvent("PLAYER_LOGOUT")
 frame:SetScript("OnEvent",function(_,event,p,msg,channel,sender)
     if event=="PLAYER_LOGIN" then
+        loggedIn=true
         local fn=C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix or RegisterAddonMessagePrefix
         if type(fn)=="function" then local ok,result=pcall(fn,prefix);registered=ok and result~=false end
-        C_Timer.After(6,F.ActivityRequest);return
+        C_Timer.After(1,F.ActivityRequest);C_Timer.After(6,F.ActivityRequest);return
+    elseif event=="PLAYER_LOGOUT" then
+        if own then
+            if own.expires>clock() then persistOwn() else clearSaved(scope,own) end
+        end
+        return
     elseif event=="GROUP_ROSTER_UPDATE" then
         if checkScope() and own and GetTime()-lastShare>=3 then share();notify() end;return
     elseif event=="PLAYER_GUILD_UPDATE" then checkScope();F.ActivityRequest();notify();return end

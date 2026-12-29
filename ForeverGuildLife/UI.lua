@@ -10,7 +10,7 @@ local recipeMode=false
 local recipeProfession
 local newEventBtn,dungeonEventBtn,recipeBtn,scanBtn,countsBtn,allRecipesBtn
 local query=""
-local onlyOnline=false
+local onlyOnline={members=true}
 local includeHigher=false
 local myLevel=false
 local fields,tabs,heads,stats={}, {}, {}, {}
@@ -68,7 +68,7 @@ local function makeRow(i)
         elseif mode=="dungeons" and not selected then
             selected=entry; local a,z=F.Range(selected);lowBox:SetText(tostring(a));highBox:SetText(tostring(z));search:SetText("");search:ClearFocus();F.Refresh(true)
         elseif mode=="professions" and recipeMode and not selectedRecipe then
-            if button=="RightButton" then F.ShowRecipeDetails(win,entry);return end
+            if button=="LeftButton" then F.ShowRecipeDetails(win,entry);return end
             selectedRecipe=entry;sortKey="name";desc=false;search:SetText("");search:ClearFocus();F.Refresh(true)
         elseif mode=="professions" and not recipeMode and not selectedProf then selectedProf=entry;sortKey="name";desc=false;search:SetText("");search:ClearFocus();F.Refresh(true)
         elseif mode=="members" or (mode=="dungeons" and selected) or (mode=="professions" and (selectedProf or selectedRecipe)) then memberClick(entry,button=="RightButton") end
@@ -82,7 +82,7 @@ local function makeRow(i)
             if e.online and not F.demo then GameTooltip:AddLine(T("Links: Flüstern | Rechts: Einladen","Left: Whisper | Right: Invite"),.85,.75,.49) end
         elseif mode=="workshop" then GameTooltip:SetText(e.name);GameTooltip:AddLine(e.statusText.." | "..e.requester,1,1,1);if e.notes and e.notes~="" then GameTooltip:AddLine(e.notes,.85,.75,.49,true) end
         elseif mode=="dungeons" then GameTooltip:SetText(e[2]);GameTooltip:AddLine(T("Klicken: passende Mitglieder anzeigen","Click: show matching members"),.85,.75,.49)
-        elseif mode=="professions" then GameTooltip:SetText(e.name);if e.recipeName and e.recipeName~=e.name then GameTooltip:AddLine(e.recipeName,1,1,1) end;GameTooltip:AddLine(recipeMode and T("Links: Handwerker | Rechts: Rezeptdetails","Left: crafters | Right: recipe details") or T("Klicken: Handwerker anzeigen","Click: show crafters"),.85,.75,.49)
+        elseif mode=="professions" then GameTooltip:SetText(e.name);if e.recipeName and e.recipeName~=e.name then GameTooltip:AddLine(e.recipeName,1,1,1) end;GameTooltip:AddLine(recipeMode and T("Links: Rezeptdetails | Rechts: Handwerker","Left: recipe details | Right: crafters") or T("Klicken: Handwerker anzeigen","Click: show crafters"),.85,.75,.49)
         else GameTooltip:SetText(e.title or e.name or "") end
         GameTooltip:Show()
     end)
@@ -194,7 +194,7 @@ function F.Refresh(reset)
         for _,p in ipairs(selectedRecipe and F.RecipeDirectory() or F.ProfessionDirectory()) do if p.id==old.id then found=p;break end end
         if selectedRecipe then selectedRecipe=found or {id=old.id,name=old.name,characters={}} else selectedProf=found or {id=old.id,name=old.name,characters={}} end
     end
-    online:SetShown(memberView);higher:SetShown(mode=="dungeons");mine:SetShown(mode=="dungeons" and not selected)
+    online:SetShown(memberView);online:SetText(onlyOnline[mode] and "Online" or T("Alle","All"));higher:SetShown(mode=="dungeons");mine:SetShown(mode=="dungeons" and not selected)
     back:SetShown(mode=="dungeons" and selected~=nil or profDetail or mode=="professions" and recipeMode and recipeProfession~=nil)
     recipeBtn:SetShown(mode=="professions");scanBtn:SetShown(mode=="professions");countsBtn:SetShown(mode=="calendar")
     allRecipesBtn:SetShown(mode=="professions" and recipeMode and recipeProfession~=nil)
@@ -221,7 +221,7 @@ function F.Refresh(reset)
         if selectedRecipe then cols={{"name",T("Name","Name"),260},{"level","Level",70},{"class",T("Klasse","Class"),160},{"skill",T("Rezept","Recipe"),180},{"online","Status",128}} end
         for _,m in ipairs(profDetail and F.ProfessionMembers() or all) do
             local skill=profDetail and (selectedRecipe or selectedProf).characters[m.name:lower()]
-            if (not onlyOnline or m.online) and (not selected or F.Matches(m,selected,includeHigher)) and (not profDetail or skill) and (hit(m.name) or hit(m.class) or hit(m.zone)) then
+            if (not onlyOnline[mode] or m.online) and (not selected or F.Matches(m,selected,includeHigher)) and (not profDetail or skill) and (hit(m.name) or hit(m.class) or hit(m.zone)) then
                 if profDetail then local copy={};for k,v in pairs(m) do copy[k]=v end;copy.skill=skill;list[#list+1]=copy else local copy={};for k,v in pairs(m) do copy[k]=v end;copy.role=F.RoleText(m.name);list[#list+1]=copy end
             end
         end
@@ -261,7 +261,7 @@ function F.Refresh(reset)
             if hit(o.name) or hit(o.requester) or hit(o.assignee) or hit(o.statusText) then list[#list+1]=o end
         end
         summary:SetText(T("Offen: ","Open: ")..open.."  |  "..T("Übernommen: ","Claimed: ")..taken)
-        msg=T("Rezepte per Rechtsklick beauftragen. Auftrag anklicken für Material und Bearbeitung.","Right-click recipes to request crafting. Click an order for materials and actions.")
+        msg=T("Rezepte per Linksklick beauftragen. Auftrag anklicken für Material und Bearbeitung.","Left-click recipes to request crafting. Click an order for materials and actions.")
     else
         if recipeMode then
             cols=colsRecipe
@@ -272,7 +272,7 @@ function F.Refresh(reset)
             local total=#list
             summary:SetText((recipeProfession and recipeProfession.name.."  |  " or "")..T("Rezepte: ","Recipes: ")..total)
             if total>250 then for i=total,251,-1 do list[i]=nil end;msg=T("Erste 250 Treffer. Suche eingrenzen; alle Rezepte bleiben gespeichert.","First 250 results. Narrow the search; all recipes remain stored.")
-            else msg=T("Links: Handwerker | Rechts: Rezeptdetails | Berufsfenster öffnen, um Materialdaten zu erfassen.","Left: crafters | Right: recipe details | Open profession to capture materials.") end
+            else msg=T("Links: Rezeptdetails | Rechts: Handwerker | Berufsfenster öffnen, um Materialdaten zu erfassen.","Left: recipe details | Right: crafters | Open profession to capture materials.") end
         else
             cols=colsProf;for _,e in ipairs(F.ProfessionDirectory()) do if hit(e.name) then list[#list+1]=e end end
             summary:SetText(T("Gildenberufe - ","Guild professions - ")..#list)
@@ -317,9 +317,9 @@ local function showHelp()
         local fill=help:CreateTexture(nil,"BACKGROUND",nil,-8);fill:SetPoint("TOPLEFT",5,-5);fill:SetPoint("BOTTOMRIGHT",-5,5);fill:SetColorTexture(.085,.061,.045,1)
         local title=label(help,18,-15,550,25,"GameFontNormalLarge");title:SetText("Forever Guild Life "..F.version)
         local body=label(help,18,-85,550,205,"GameFontHighlight");body:SetWordWrap(true);body:SetJustifyV("TOP")
-        local function setHelp() body:SetText(T("Aktivitäten: Live-Aktivitäten erstellen, Mitspieler finden und Werkstatt/Termine im Überblick sehen. Mitspielen öffnet eine Flüsternachricht.\n\nMitglieder: Gildenliste filtern und sortieren. Linksklick flüstert, Rechtsklick lädt ein.\n\nDungeons: Instanz wählen, passende Charaktere ansehen; Levelbereiche sind anpassbar.\n\nTermine: Gildentermine und Zusagen; Änderungen im WoW-Kalender.\n\nBerufe: Eigenes Berufsfenster öffnen, Rezepte werden erfasst. Rollen, Berufe und Rezepte werden automatisch ausschließlich im Gilden-Addon-Kanal mit FGL-Nutzern abgeglichen. Fremde Berufsdaten bleiben in der Sitzung. Werkstatt: Rezept per Rechtsklick beauftragen, Aufträge übernehmen und erledigen. Aufträge bleiben gespeichert; Materialdaten werden bei Bedarf abgefragt.","Activities: post live activities, find fellow players and see workshop/events. Join opens a whisper.\n\nMembers: filter and sort roster. Left click whispers, right click invites.\n\nDungeons: choose an instance, view matching characters; level ranges are editable.\n\nEvents: guild events and responses; edit in native calendar.\n\nProfessions: open own trade window to scan recipes. Roles, skills and recipes sync automatically exclusively via the guild addon channel with FGL users. Remote profession data is session-only. Workshop: right-click a recipe to request crafting, claim and complete orders. Orders persist; reagent data is requested on demand.")) end
+        local function setHelp() body:SetText(T("Aktivitäten: Live-Aktivitäten erstellen, Mitspieler finden und Werkstatt/Termine im Überblick sehen. Mitspielen öffnet eine Flüsternachricht.\n\nMitglieder: Standardmäßig online; Gildenliste filtern und sortieren. Linksklick flüstert, Rechtsklick lädt ein.\n\nDungeons: Instanz wählen, passende Charaktere ansehen; Levelbereiche sind anpassbar.\n\nTermine: Gildentermine und Zusagen; Änderungen im WoW-Kalender.\n\nBerufe: Eigenes Berufsfenster öffnen, Rezepte werden erfasst. Rollen, Berufe und Rezepte werden automatisch ausschließlich im Gilden-Addon-Kanal mit FGL-Nutzern abgeglichen. Fremde Berufsdaten bleiben in der Sitzung. Werkstatt: Rezept per Linksklick öffnen und beauftragen; Rechtsklick zeigt Handwerker, Aufträge übernehmen und erledigen. Aufträge bleiben gespeichert; Materialdaten werden bei Bedarf abgefragt.","Activities: post live activities, find fellow players and see workshop/events. Join opens a whisper.\n\nMembers: online by default; filter and sort roster. Left click whispers, right click invites.\n\nDungeons: choose an instance, view matching characters; level ranges are editable.\n\nEvents: guild events and responses; edit in native calendar.\n\nProfessions: open own trade window to scan recipes. Roles, skills and recipes sync automatically exclusively via the guild addon channel with FGL users. Remote profession data is session-only. Workshop: left-click a recipe for details and crafting orders; right-click shows crafters, claim and complete orders. Orders persist; reagent data is requested on demand.")) end
         btn(help,T("Hilfe","Help"),18,-47,102,24,setHelp)
-        btn(help,"Patchnotes",126,-47,102,24,function() body:SetText(T("0.9.3 - Kalenderdetail: Teilnehmerzahl korrigiert\n\n0.9.2 - Optik, Symbole und Dashboard-Karten\n\n0.9.1 - Korrektur der Fensterinitialisierung\n\n0.9.0 - Aktivitäten und Gilden-Dashboard\n\n0.8.2 - Terminantworten und Fenster schließen\n\n0.8.1 - Eigenes Beschreibungsfeld bei Terminen\n\n0.8.0 - Gildenwerkstatt\n\n0.7.4 - Rezeptdetails und Materialtooltips\n\n0.7.3 - Kalenderabruf wiederherstellen\n\n0.7.2 - Kalenderänderungen und Teilnehmer aktualisieren\n\n0.7.1 - Teilnehmeranzeige stabilisiert\n\n0.7.0 - Dungeon-Zuordnung, Level und Gruppenrollen\n\n0.6.1 - Gildentab, Buttons und Terminbeschreibung\n\n0.6.0 - Gildenabgleich und Gildenfenster-Tab\n\n0.5.0 - Terminübersicht und deckende Hilfe\n\n0.4.1 - Automatischer Rezeptscan\n\n0.4.0 - Haupt- und Zweitrolle\n\n0.3.3 - Rezepte nach Beruf filtern\n\n0.3.2 - Charakterzuordnung und Gildentitel\n\n0.3.1 - Classic-Berufserfassung\n\n0.3.0 - Berufe und Termine\n- Rezeptsuche und lokale Twink-Erfassung\n- Zusagen in der Terminübersicht\n- Deckendes Termindetailfenster\n\n0.2.3 - Nativer Kalender für Änderungen\n0.2.2 - Diagnose von Kalenderrechten","0.9.3 - Fix calendar participant count\n\n0.9.2 - Visual refresh, icons and dashboard cards\n\n0.9.1 - Fix window initialization\n\n0.9.0 - Live activities and guild dashboard\n\n0.8.2 - Event responses and close behavior\n\n0.8.1 - Dedicated event description\n\n0.8.0 - Guild workshop\n\n0.7.4 - Recipe details and reagent tooltips\n\n0.7.3 - Restore calendar loading\n\n0.7.2 - Refresh participants after calendar edits\n\n0.7.1 - Stabilize participants view\n\n0.7.0 - Dungeon mapping, level and group roles\n\n0.6.1 - Guild tab, buttons and event description\n\n0.6.0 - Guild sync and guild window tab\n\n0.5.0 - Upcoming events and opaque help\n\n0.4.1 - Automatic recipe scan\n\n0.4.0 - Main and off roles\n\n0.3.3 - Filter recipes by profession\n\n0.3.2 - Character mapping and guild title\n\n0.3.1 - Classic profession scanning\n\n0.3.0 - Professions and events\n- Recipe search and local alt collection\n- Accepted count in event overview\n- Opaque event detail window\n\n0.2.3 - Native calendar for changes\n0.2.2 - Calendar rights diagnostics")) end)
+        btn(help,"Patchnotes",126,-47,102,24,function() body:SetText(T("0.9.5 - Aktivitaeten: 180 Sekunden und Wiederherstellung\n\n0.9.4 - Rollenfenster, Rezeptklicks und Online-Filter\n\n0.9.3 - Kalenderdetail: Teilnehmerzahl korrigiert\n\n0.9.2 - Optik, Symbole und Dashboard-Karten\n\n0.9.1 - Korrektur der Fensterinitialisierung\n\n0.9.0 - Aktivitäten und Gilden-Dashboard\n\n0.8.2 - Terminantworten und Fenster schließen\n\n0.8.1 - Eigenes Beschreibungsfeld bei Terminen\n\n0.8.0 - Gildenwerkstatt\n\n0.7.4 - Rezeptdetails und Materialtooltips\n\n0.7.3 - Kalenderabruf wiederherstellen\n\n0.7.2 - Kalenderänderungen und Teilnehmer aktualisieren\n\n0.7.1 - Teilnehmeranzeige stabilisiert\n\n0.7.0 - Dungeon-Zuordnung, Level und Gruppenrollen\n\n0.6.1 - Gildentab, Buttons und Terminbeschreibung\n\n0.6.0 - Gildenabgleich und Gildenfenster-Tab\n\n0.5.0 - Terminübersicht und deckende Hilfe\n\n0.4.1 - Automatischer Rezeptscan\n\n0.4.0 - Haupt- und Zweitrolle\n\n0.3.3 - Rezepte nach Beruf filtern\n\n0.3.2 - Charakterzuordnung und Gildentitel\n\n0.3.1 - Classic-Berufserfassung\n\n0.3.0 - Berufe und Termine\n- Rezeptsuche und lokale Twink-Erfassung\n- Zusagen in der Terminübersicht\n- Deckendes Termindetailfenster\n\n0.2.3 - Nativer Kalender für Änderungen\n0.2.2 - Diagnose von Kalenderrechten","0.9.5 - Activity grace period and recovery\n\n0.9.4 - Role dialog, recipe clicks and online filter\n\n0.9.3 - Fix calendar participant count\n\n0.9.2 - Visual refresh, icons and dashboard cards\n\n0.9.1 - Fix window initialization\n\n0.9.0 - Live activities and guild dashboard\n\n0.8.2 - Event responses and close behavior\n\n0.8.1 - Dedicated event description\n\n0.8.0 - Guild workshop\n\n0.7.4 - Recipe details and reagent tooltips\n\n0.7.3 - Restore calendar loading\n\n0.7.2 - Refresh participants after calendar edits\n\n0.7.1 - Stabilize participants view\n\n0.7.0 - Dungeon mapping, level and group roles\n\n0.6.1 - Guild tab, buttons and event description\n\n0.6.0 - Guild sync and guild window tab\n\n0.5.0 - Upcoming events and opaque help\n\n0.4.1 - Automatic recipe scan\n\n0.4.0 - Main and off roles\n\n0.3.3 - Filter recipes by profession\n\n0.3.2 - Character mapping and guild title\n\n0.3.1 - Classic profession scanning\n\n0.3.0 - Professions and events\n- Recipe search and local alt collection\n- Accepted count in event overview\n- Opaque event detail window\n\n0.2.3 - Native calendar for changes\n0.2.2 - Calendar rights diagnostics")) end)
         btn(help,"X",550,-12,28,24,function() help:Hide() end)
         help:SetScript("OnShow",setHelp);help:Hide()
     end
@@ -501,7 +501,7 @@ local function createListControls()
     summary=label(win,20,-130,355,25,"GameFontHighlight")
     search=edit(win,650,-132,145);search:SetMaxLetters(80);search:SetScript("OnTextChanged",function(s) query=s:GetText();F.Refresh(true) end)
     searchClear=btn(win,"X",798,-132,32,23,function() search:SetText("");search:ClearFocus() end)
-    online=btn(win,T("Alle","All"),393,-133,80,22,function(s) onlyOnline=not onlyOnline;s:SetText(onlyOnline and "Online" or T("Alle","All"));F.Refresh(true) end)
+    online=btn(win,"Online",393,-133,80,22,function() onlyOnline[mode]=not onlyOnline[mode];F.Refresh(true) end)
     higher=btn(win,T("Höhere: Aus","Higher: Off"),477,-133,85,22,function(s) includeHigher=not includeHigher;s:SetText(includeHigher and T("Höhere: An","Higher: On") or T("Höhere: Aus","Higher: Off"));F.Refresh(true) end)
     mine=btn(win,T("Mein Level","My level"),566,-133,80,22,function(s) myLevel=not myLevel;s:SetText(myLevel and T("Mein: An","Mine: On") or T("Mein Level","My level"));F.Refresh(true) end)
     back=btn(win,T("Zurück","Back"),18,-524,100,24,function()
@@ -575,7 +575,7 @@ local function create()
     btn(win,"Minimap",W-151,-H+31,100,24,function(s) if F.ToggleMinimap then s:SetText(F.ToggleMinimap() and "Minimap: On" or "Minimap: Off") end end)
     btn(win,"?",W-45,-H+31,27,24,showHelp)
     table.insert(UISpecialFrames,"ForeverGuildLifeWindow")
-    win:SetScript("OnShow",function() F.Scan();resetDashboard();if mode=="activities" or mode=="calendar" then F.RequestCalendar() end;F.Refresh(true);F.SyncGuild();F.ActivityRequest();if mode=="calendar" then F.StartCalendarCounts() end end);win:SetScript("OnHide",function() resetDashboard();F.CancelCalendarCounts();if activityForm then activityForm:Hide() end;if F.CloseCalendarPanel then F.CloseCalendarPanel(true) end end);win:Hide()
+    win:SetScript("OnShow",function() F.Scan();resetDashboard();if mode=="activities" or mode=="calendar" then F.RequestCalendar() end;F.Refresh(true);F.SyncGuild();F.ActivityRequest();if mode=="calendar" then F.StartCalendarCounts() end end);win:SetScript("OnHide",function() resetDashboard();F.CancelCalendarCounts();if activityForm then activityForm:Hide() end;if rolePanel then rolePanel:Hide() end;if F.CloseCalendarPanel then F.CloseCalendarPanel(true) end end);win:Hide()
 end
 function F.Open()
     if not win then create() end

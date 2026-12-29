@@ -2,25 +2,25 @@
 
 A lightweight guild-management and community addon for **World of Warcraft: Forever**. Plan group activities, coordinate guild members and organize crafting orders without leaving the game.
 
-**Status: 0.9.3 – public beta.** Feedback and bug reports are welcome!
+**Status: 0.9.5 – public beta.** Feedback and bug reports are welcome!
 
 ## Features
 
 - Activities dashboard with live guild activities, online members, workshop status and the next two calendar events.
-- Share spontaneous questing, farming, dungeon and PvP groups with zone, level range, duration and group capacity; join by whispering the organizer.
+- Share spontaneous questing, farming, dungeon and PvP groups with zone, level range, duration and group capacity; join by whispering the organizer. Activities have a 180-second offline grace period after the last update; the owner's activity can resume after a reload or short reconnect when saved data is available.
 - Classic-inspired visual refresh with textured cards, icons and calendar date badges.
-- Guild roster with search, filters, class colors and primary/secondary roles.
+- Guild roster with search, filters, class colors and primary/secondary roles. Online-only is the default in the member list.
 - Dungeon level ranges and eligible guild members.
 - Upcoming guild events, attendance, available places and group-role overview. Scrollable event descriptions and own responses; event creation and editing use the native WoW calendar.
-- Guild profession and recipe directory, automatic local recipe scanning, native item and reagent tooltips.
+- Guild profession and recipe directory, automatic local recipe scanning, native item and reagent tooltips. Left-click recipes to view details; right-click to list crafters.
 - Guild workshop: request crafting, specify crafts and notes, calculate reagents, claim, release, complete or cancel orders.
 - Automatic guild-only addon messaging; no external service. Workshop orders are stored locally and synchronized between FGL users.
 - Access via `/fgl`, the minimap or the guild-window shortcut.
 
 ## Installation
 
-1. Download the addon ZIP from [Releases](https://github.com/NoDude1323/forever-guild-life/releases).
-2. Extract the `ForeverGuildLife` folder into `World of Warcraft/_forever_/Interface/AddOns/`.
+1. Download the addon ZIP (or Source code (zip) if no separate asset is attached) from [Releases](https://github.com/NoDude1323/forever-guild-life/releases).
+2. Extract the inner `ForeverGuildLife` folder into `World of Warcraft/_forever_/Interface/AddOns/`.
 3. Start WoW or run `/reload`. Open the addon with `/fgl`.
 4. Open your profession windows so FGL can capture recipes. For guild synchronization, other guild members also need FGL.
 

@@ -1,4 +1,13 @@
 # Forever Guild Life
+## 0.9.5
+- Live activities stay visible for 180 seconds after the last heartbeat, unless their duration expires earlier.
+- Save the owner's active activity per guild and character; restore within the grace period after reload or short reconnect when SavedVariables were saved, preserving the original expiry. Ending removes the saved entry.
+
+## 0.9.4
+- Close the role selection dialog with the main FGL window; unsaved drafts are discarded.
+- Left-click recipes for details and workshop orders; right-click lists crafters. Updated tooltips and help.
+- Members defaults to online only; dungeon and profession member lists keep independent filters.
+
 ## 0.9.3
 - Fix calendar event details: separate numeric invite count from current server-time table, preventing a Lua type comparison error.
 
