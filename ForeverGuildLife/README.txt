@@ -1,4 +1,4 @@
-Forever Guild Life 0.8.2 - Testversion
+Forever Guild Life 0.9.3 - Testversion
 Installation: Ordner ForeverGuildLife nach World of Warcraft/_forever_/Interface/AddOns kopieren.
 Im Spiel /reload, danach /fgl oder den FGL-Tab am Gildenfenster nutzen.
 Mitglieder: Gildenliste, Suche, Online-Filter, klickbare Spalten. Linksklick flüstert; Rechtsklick lädt ein.
@@ -58,3 +58,5 @@ Die Levelbereiche sind vorläufig; neue Forever-spezifische Dungeons und Live-AP
 0.8.1: Eigenes mehrzeiliges, scrollbares Beschreibungsfeld bei Terminen. Statusmeldungen sind separat, Beschreibung wird auch bei unvollstaendiger Teilnehmerliste angezeigt.
 
 0.8.2: Kalenderantworten sicher fuer den eigenen Teilnehmer aendern, auch bei Bearbeitungsrechten. Beim Schliessen des Hauptfensters wird das Termindetail geschlossen.
+
+0.9.0: Aktivitäten-Dashboard mit Online-/Mitgliederzahl, offenen Werkstattaufträgen, spontanen Aktivitäten und zwei nächsten Terminen. Eine aktive Meldung pro Charakter, nur im Gilden-Addon-Kanal; Dauer 30/60/120 Minuten, Aktualisierung etwa alle 30 Sekunden, nach ca. 95 Sekunden ohne Heartbeat nicht mehr sichtbar. Mitspielen öffnet Flüstern, keine automatische Einladung. Aktivitäten sind nicht dauerhaft gespeichert. Optionaler Levelbereich ist ein Hinweis. Aktualisieren in der Fußleiste.

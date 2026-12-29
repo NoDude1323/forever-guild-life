@@ -390,10 +390,10 @@ local function render()
     if liveDescription~=nil then setDescription(liveDescription) end
     local list=readInvites(e)
     local cached=countCache[eventKey(current)]
-    local n=num(F.Safe(C.GetNumInvites),nil) or num(F.Safe(C.EventGetNumInvites),nil)
+    local inviteCount=num(F.Safe(C.GetNumInvites),nil) or num(F.Safe(C.EventGetNumInvites),nil)
     -- A reported invite count can include rows the client does not expose.
     -- Display every readable participant instead of discarding the whole list.
-    if #list==0 and (n==nil or n>0 or GetTime()-detailOpenedAt<3) then
+    if #list==0 and (inviteCount==nil or inviteCount>0 or GetTime()-detailOpenedAt<3) then
         local previous=cached and not cached.stale and cached.participants or {}
         setParticipants(previous)
         updateDungeonInfo(#previous>0 and previous or nil,str(e.description))
@@ -412,7 +412,7 @@ local function render()
     end
     local locked=F.Public(e.isLocked) and e.isLocked==true
     local typ=str(e.calendarType)
-    local n=now();local nstamp=timeStamp(n);local started=nstamp and current.sort<=nstamp
+    local currentTime=now();local nstamp=timeStamp(currentTime);local started=nstamp and current.sort<=nstamp
     local allowed=not pending and not writeBlocked and not locked and not started and typ=="GUILD_EVENT"
     nativeBtn:SetEnabled(not pending)
     local eligible,minLevel=levelAllowed(current,str(e.description))
@@ -429,7 +429,7 @@ local function render()
         if writeBlocked then message(T("Anmeldung blockiert. Bitte den WoW-Kalender nutzen.","Response blocked. Please use WoW calendar."))
                 elseif started then message(T("Termin hat bereits begonnen. WoW-Kalender nutzen.","Event has already started. Use WoW calendar."))
         elseif not eligible then message(T("Anmeldung in FGL erst ab Level ","FGL sign-up from level ")..minLevel..".")
-        elseif n and #list<n then message(T("Teilnehmerdaten teilweise geladen.","Participant data partially loaded."))
+        elseif inviteCount and #list<inviteCount then message(T("Teilnehmerdaten teilweise geladen.","Participant data partially loaded."))
         else message(T("Kalenderdaten geladen.","Calendar data loaded.")) end
     end
 end

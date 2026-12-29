@@ -2,10 +2,13 @@
 
 A lightweight guild-management and community addon for **World of Warcraft: Forever**. Plan group activities, coordinate guild members and organize crafting orders without leaving the game.
 
-**Status: 0.8.2 – public beta.** Feedback and bug reports are welcome!
+**Status: 0.9.3 – public beta.** Feedback and bug reports are welcome!
 
 ## Features
 
+- Activities dashboard with live guild activities, online members, workshop status and the next two calendar events.
+- Share spontaneous questing, farming, dungeon and PvP groups with zone, level range, duration and group capacity; join by whispering the organizer.
+- Classic-inspired visual refresh with textured cards, icons and calendar date badges.
 - Guild roster with search, filters, class colors and primary/secondary roles.
 - Dungeon level ranges and eligible guild members.
 - Upcoming guild events, attendance, available places and group-role overview. Scrollable event descriptions and own responses; event creation and editing use the native WoW calendar.
@@ -23,14 +26,18 @@ A lightweight guild-management and community addon for **World of Warcraft: Fore
 
 ## Beta testing
 
-Please test calendar attendance and updates, role/profession sync, recipe material data, and workshop orders between **two different accounts**. Crafting and item delivery remain manual. Simultaneous claims may temporarily conflict until synchronization resolves them; there is no central server. Dungeon level ranges are recommendations, not guaranteed access requirements.
+Please test live activity synchronization, calendar attendance and updates, role/profession sync, recipe material data, and workshop orders between **two different accounts**. Crafting and item delivery remain manual. Simultaneous claims may temporarily conflict until synchronization resolves them; there is no central server. Dungeon level ranges are recommendations, not guaranteed access requirements.
+
+**Known Forever calendar limitation:** switching an existing signed-up guild-event response to Tentative may not work in the native WoW calendar or FGL. FGL does not remove the event as a workaround.
 
 Report bugs via [Issues](https://github.com/NoDude1323/forever-guild-life/issues). Include the addon version, steps to reproduce, expected/observed behavior and any Lua errors (without private account information).
 
 ## Deutsch
 
-Forever Guild Life unterstützt die Gildenverwaltung mit Mitgliederübersicht, Dungeon-Levelbereichen, Terminplanung, Rollen, Berufen, Rezepten und einer Gildenwerkstatt. Die Daten werden ausschließlich über den WoW-Gilden-Addon-Kanal abgeglichen. Der WoW-Kalender bleibt für das Erstellen und Bearbeiten von Terminen zuständig.
+Forever Guild Life unterstützt die Gildenverwaltung mit einem Aktivitäten-Dashboard, spontanen Gruppen und Mitgliederübersicht, Dungeon-Levelbereichen, Terminplanung, Rollen, Berufen, Rezepten und einer Gildenwerkstatt. Die Daten werden ausschließlich über den WoW-Gilden-Addon-Kanal abgeglichen. Der WoW-Kalender bleibt für das Erstellen und Bearbeiten von Terminen zuständig.
 
-**Beta-Tester:** Bitte insbesondere Aufträge und Materialdaten zwischen zwei Accounts, Kalenderanmeldungen und die Aktualisierung nach einem Charakterwechsel prüfen.
+**Bekannte Einschränkung:** Der Wechsel von „Angemeldet“ auf „Vielleicht“ kann im nativen Forever-Kalender und in FGL ohne Statusänderung bleiben.
+
+**Beta-Tester:** Bitte insbesondere Aktivitäten, Aufträge und Materialdaten zwischen zwei Accounts, Kalenderanmeldungen und die Aktualisierung nach einem Charakterwechsel prüfen.
 
 [Changelog](ForeverGuildLife/CHANGELOG.md) · [MIT License](LICENSE)

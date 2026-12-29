@@ -1,4 +1,20 @@
 # Forever Guild Life
+## 0.9.3
+- Fix calendar event details: separate numeric invite count from current server-time table, preventing a Lua type comparison error.
+
+## 0.9.2
+- Classic-inspired visual refresh with textured dashboard cards, calendar date badges, navigation and category icons, group occupancy bars, and class/profession/role/item icons in lists.
+- No changes to guild data, calendar, workshop or activity logic.
+
+## 0.9.1
+- Split window initialization into smaller functions to stay below the WoW Lua 60-upvalue limit.
+
+## 0.9.0
+- New Activities dashboard with online members, open workshop orders and upcoming events.
+- Spontaneous guild activities with category, zone, optional level range, duration, current group size and whisper to organizer.
+- Guild-only live activity synchronization, expiry and heartbeat (no permanent activity archive).
+- Restore list area to member/profession/event views and move refresh to footer.
+
 ## 0.8.2
 - Allow changing one's own event response even with editing rights; never remove an event to decline.
 - Close event detail when the main window closes; preserve the calendar tab.
