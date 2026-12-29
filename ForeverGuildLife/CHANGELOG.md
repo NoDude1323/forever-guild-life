@@ -1,4 +1,15 @@
 # Forever Guild Life
+## 0.9.8
+- Restore the existing guild-name fallback when membership is confirmed, and accept a missing realm name on Forever; keep the realm component stable throughout the login.
+- Expand /fgl activity to report which guild information is available.
+
+## 0.9.7
+- Preserve active activities when guild information is temporarily unavailable; resume guild synchronization when it returns.
+- Add /fgl activity diagnostics and keep the refresh timer scheduled even if an update fails.
+
+## 0.9.6
+- Activity zone is editable; defaults to the current zone, with a Current button to reset it. Editing an activity preserves its chosen zone.
+
 ## 0.9.5
 - Live activities stay visible for 180 seconds after the last heartbeat, unless their duration expires earlier.
 - Save the owner's active activity per guild and character; restore within the grace period after reload or short reconnect when SavedVariables were saved, preserving the original expiry. Ending removes the saved entry.

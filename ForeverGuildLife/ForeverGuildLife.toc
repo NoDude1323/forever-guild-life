@@ -3,7 +3,7 @@
 ## Notes: Guild members, dungeon level ranges, calendar, professions, workshop and live activities.
 ## Notes-deDE: Gildenmitglieder, Dungeon-Levelbereiche, Termine, Berufe, Werkstatt und Live-Aktivitäten.
 ## Author: Alvan
-## Version: 0.9.5
+## Version: 0.9.8
 ## IconTexture: Interface\Icons\INV_Shirt_GuildTabard_01
 ## SavedVariables: ForeverGuildLifeDB
 Core.lua

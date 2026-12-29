@@ -8,17 +8,53 @@ local serial=0
 local lastQuery,lastShare=-1000,-1000
 local function clock() return F.Value(F.Safe(GetServerTime),"number",nil) or time() end
 local function key(s) return type(s)=="string" and s:lower() or "" end
+local realm
+local missingSince,notGuildSince
+local lastActivityChange="none"
+local guildSource="none"
 local function guildKey()
-    if not IsInGuild() then return nil end
-    local name=F.Value(F.Safe(GetGuildInfo,"player"),"string",nil) or F.guild
-    if not name then return nil end
-    return (F.Value(F.Safe(GetRealmName),"string","") or "").."|"..name
+    local inGuild=F.Safe(IsInGuild)
+    guildSource="none"
+    if not F.Public(inGuild) then return nil,false end
+    if inGuild~=true and inGuild~=1 then return nil,inGuild==false or inGuild==0 end
+    local name=F.Value(F.Safe(GetGuildInfo,"player"),"string",nil)
+    if name and name~="" then
+        guildSource="direct"
+    else
+        name=F.Value(F.guild,"string",nil)
+        if name and name~="" then guildSource="roster" end
+    end
+    if not name or name=="" then return nil,false end
+    -- Forever may supply an empty realm. Keep the same key convention as
+    -- the workshop and 0.9.6, and keep it stable for this login.
+    if realm==nil then realm=F.Value(F.Safe(GetRealmName),"string","") or "" end
+    return realm.."|"..name,false
 end
-local restoreOwn
+local restoreOwn,clearSaved
+local function resetScope(g,reason)
+    if own then clearSaved(scope,own) end
+    if scope then lastActivityChange=reason end
+    scope=g;own=nil;records={};lastQuery,lastShare=-1000,-1000
+end
 local function checkScope()
-    local g=guildKey()
-    if g~=scope then scope=g;own=nil;records={};lastQuery,lastShare=-1000,-1000 end
-    if loggedIn and g and not own and not F.demo then restoreOwn(g) end
+    local g,notGuild=guildKey()
+    if not g then
+        missingSince=missingSince or GetTime()
+        if notGuild then
+            notGuildSince=notGuildSince or GetTime()
+            if scope and GetTime()-notGuildSince>=offlineGrace then resetScope(nil,"guild left") end
+        else
+            notGuildSince=nil
+        end
+        -- Do not discard local state when guild information is temporarily unavailable.
+        -- No addon traffic is sent when membership or the guild name is unavailable.
+        return nil
+    end
+    local recovered=missingSince~=nil
+    missingSince,notGuildSince=nil,nil
+    if g~=scope then resetScope(g,"guild changed") end
+    if recovered then lastQuery,lastShare=-1000,-1000 end
+    if loggedIn and not own and not F.demo then restoreOwn(g) end
     return g
 end
 local function notify()
@@ -58,7 +94,7 @@ local function identity()
     local charKey=guid and guid~="" and ("guid:"..guid) or ("name:"..key(name))
     return charKey,name
 end
-local function clearSaved(g,r)
+clearSaved=function(g,r)
     local store=activityStore(g,false)
     if store and r and r.storageKey then store[r.storageKey]=nil end
 end
@@ -84,11 +120,12 @@ restoreOwn=function(g)
     local kind,started,expires,seen=saved.kind,saved.started,saved.expires,saved.savedAt
     local min,max=saved.min,saved.max
     if type(kind)~="number" or not F.activityKinds[kind] or type(started)~="number" or type(expires)~="number" or type(seen)~="number" or expires<=t or expires-started>7200 or started>t or seen>t+30 or t-seen>=offlineGrace or type(min)~="number" or type(max)~="number" or min<0 or max<0 or min>60 or max>60 or (min>0 and max>0 and min>max) or type(saved.id)~="string" or not saved.id:match("^"..started..":%d+$") or clean(saved.title,100)~=saved.title or saved.title=="" or type(saved.zone)~="string" or clean(saved.zone,60)~=saved.zone then
-        store[charKey]=nil;return
+        store[charKey]=nil;lastActivityChange="saved activity invalid or expired";return
     end
     local size,cap=groupSize()
     own={id=saved.id,owner=name,mine=true,kind=kind,title=saved.title,zone=saved.zone,min=min,max=max,size=size,cap=cap,started=started,expires=expires,seen=GetTime(),storageKey=charKey}
     serial=math.max(serial,tonumber(saved.id:match(":(%d+)$")) or 0)
+    lastActivityChange="restored"
     lastShare=-1000
 end
 local function send(msg)
@@ -113,7 +150,7 @@ local function prune()
     checkScope()
     local t=clock()
     local changed=false
-    if own and own.expires<=t then clearSaved(scope,own);own=nil;changed=true end
+    if own and own.expires<=t then clearSaved(scope,own);own=nil;changed=true;lastActivityChange="duration expired" end
     for k,r in pairs(records) do
         if r.expires<=t or GetTime()-r.seen>=offlineGrace then records[k]=nil;changed=true end
     end
@@ -132,11 +169,13 @@ function F.ActiveActivities()
     end)
     return list
 end
-function F.CreateActivity(kind,title,min,max,duration)
+function F.CreateActivity(kind,title,min,max,duration,zone)
     if not checkScope() or F.demo then return false,T("Keine Gilde verfügbar.","No guild available.") end
     local charKey,name=identity()
     if not charKey then return false,T("Charakterdaten fehlen.","Character data unavailable.") end
     title=clean(title,100)
+    zone=clean(zone,60)
+    if not zone or zone=="" then zone=F.ActivityZone() end
     kind=tonumber(kind);min=tonumber(min) or 0;max=tonumber(max) or 0;duration=tonumber(duration)
     if not title or title=="" then return false,T("Bitte eine Aktivität beschreiben.","Enter an activity description.") end
     if not kind or not F.activityKinds[kind] or min<0 or max<0 or min>60 or max>60 or (min>0 and max>0 and min>max) or min~=math.floor(min) or max~=math.floor(max) then
@@ -146,7 +185,8 @@ function F.CreateActivity(kind,title,min,max,duration)
     serial=serial+1
     local t=clock()
     local size,cap=groupSize()
-    own={id=t..":"..serial,owner=name,mine=true,kind=kind,title=title,zone=F.ActivityZone(),min=min,max=max,size=size,cap=cap,started=t,expires=t+duration*60,seen=GetTime(),storageKey=charKey}
+    own={id=t..":"..serial,owner=name,mine=true,kind=kind,title=title,zone=zone,min=min,max=max,size=size,cap=cap,started=t,expires=t+duration*60,seen=GetTime(),storageKey=charKey}
+    lastActivityChange="published"
     persistOwn()
     local ok=share()
     notify()
@@ -156,7 +196,17 @@ function F.EndActivity()
     checkScope()
     if not own then return end
     local id=own.id
-    clearSaved(scope,own);own=nil;send("X|"..id);notify()
+    clearSaved(scope,own);own=nil;lastActivityChange="ended manually";send("X|"..id);notify()
+end
+function F.ActivityDebug()
+    local g=checkScope()
+    local now=GetTime()
+    print("FGL activity: guildReady="..tostring(g~=nil)..", scope="..tostring(scope~=nil)..", own="..tostring(own~=nil)..", missing="..(missingSince and math.floor(now-missingSince) or 0).."s, registered="..tostring(registered))
+    local membership=F.Safe(IsInGuild)
+    local direct=F.Value(F.Safe(GetGuildInfo,"player"),"string","")
+    local reportedRealm=F.Value(F.Safe(GetRealmName),"string","")
+    print("FGL activity API: inGuild="..(F.Public(membership) and tostring(membership) or "restricted")..", direct="..tostring(direct~="")..", roster="..tostring(type(F.guild)=="string" and F.guild~="")..", realm="..tostring(reportedRealm~="")..", source="..guildSource)
+    print("FGL activity: last="..lastActivityChange..", remaining="..(own and math.max(0,own.expires-clock()) or 0).."s, heartbeat="..(lastShare>=0 and math.floor(now-lastShare) or -1).."s")
 end
 function F.ActivityRequest()
     if not registered or not checkScope() then return end
@@ -210,10 +260,10 @@ frame:SetScript("OnEvent",function(_,event,p,msg,channel,sender)
     elseif msg:sub(1,2)=="A|" then decode(msg,name) end
 end)
 local function tick()
+    C_Timer.After(10,tick)
     local changed=prune()
     if own and GetTime()-lastShare>=25 then share();changed=true end
     -- Refresh elapsed times and expiry in the dashboard only.
     if changed or F.RefreshActivities then notify() end
-    C_Timer.After(10,tick)
 end
 C_Timer.After(10,tick)

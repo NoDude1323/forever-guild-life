@@ -2,12 +2,12 @@
 
 A lightweight guild-management and community addon for **World of Warcraft: Forever**. Plan group activities, coordinate guild members and organize crafting orders without leaving the game.
 
-**Status: 0.9.5 – public beta.** Feedback and bug reports are welcome!
+**Status: 0.9.8 – public beta.** Feedback and bug reports are welcome!
 
 ## Features
 
 - Activities dashboard with live guild activities, online members, workshop status and the next two calendar events.
-- Share spontaneous questing, farming, dungeon and PvP groups with zone, level range, duration and group capacity; join by whispering the organizer. Activities have a 180-second offline grace period after the last update; the owner's activity can resume after a reload or short reconnect when saved data is available.
+- Share spontaneous questing, farming, dungeon and PvP groups with an editable zone (defaults to your current location), level range, duration and group capacity; join by whispering the organizer. Activities have a 180-second offline grace period after the last update; the owner's activity can resume after a reload or short reconnect when saved data is available. Brief guild-data interruptions and zone changes no longer discard the local activity.
 - Classic-inspired visual refresh with textured cards, icons and calendar date badges.
 - Guild roster with search, filters, class colors and primary/secondary roles. Online-only is the default in the member list.
 - Dungeon level ranges and eligible guild members.
@@ -30,7 +30,7 @@ Please test live activity synchronization, calendar attendance and updates, role
 
 **Known Forever calendar limitation:** switching an existing signed-up guild-event response to Tentative may not work in the native WoW calendar or FGL. FGL does not remove the event as a workaround.
 
-Report bugs via [Issues](https://github.com/NoDude1323/forever-guild-life/issues). Include the addon version, steps to reproduce, expected/observed behavior and any Lua errors (without private account information).
+Report bugs via [Issues](https://github.com/NoDude1323/forever-guild-life/issues). Include the addon version, steps to reproduce, expected/observed behavior and any Lua errors (for activity issues, run `/fgl activity`) (without private account information).
 
 ## Deutsch
 

@@ -1,5 +1,5 @@
 local _, F = ...
-F.version = "0.9.5"
+F.version = "0.9.8"
 local de = GetLocale() == "deDE"
 function F.T(a,b) return de and a or b end
 local T = F.T

@@ -1,11 +1,11 @@
-Forever Guild Life 0.9.5 - Testversion
+Forever Guild Life 0.9.8 - Testversion
 Installation: Ordner ForeverGuildLife nach World of Warcraft/_forever_/Interface/AddOns kopieren.
 Im Spiel /reload, danach /fgl oder den FGL-Tab am Gildenfenster nutzen.
 Mitglieder: Standardmaessig nur Online-Mitglieder, Suche, Online-Filter, klickbare Spalten. Linksklick flüstert; Rechtsklick lädt ein.
 Dungeons: empfohlene Classic-Levelbereiche (keine Zugangsgarantie), auswählbar und anpassbar.
 Termine: liest die vorhandenen WoW-Gildentermine; Bearbeitung im Spielkalender.
 Berufe: Eigene Berufsfenster öffnen, um Rezepte zu erfassen; automatischer Gildenabgleich mit FGL-Nutzern.
-Aktivitaeten: 180 Sekunden Offline-Toleranz ab letzter Statusmeldung; eigene Aktivitaet bei kurzer Unterbrechung wiederherstellen, sofern SavedVariables gespeichert wurden und die Laufzeit nicht abgelaufen ist.
+Aktivitaeten: Kurzzeitig fehlende Gildendaten beenden keine laufende Aktivitaet; Diagnose /fgl activity. Gebiet manuell editierbar, aktuelles Gebiet als Vorgabe. 180 Sekunden Offline-Toleranz ab letzter Statusmeldung; eigene Aktivitaet bei kurzer Unterbrechung wiederherstellen, sofern SavedVariables gespeichert wurden und die Laufzeit nicht abgelaufen ist.
 Rezepte: Linksklick oeffnet Rezeptdetails und Werkstattauftrag; Rechtsklick zeigt Handwerker.
 Datenabgleich ausschließlich über den WoW-Gilden-Addon-Kanal; keine externe Verbindung.
 Die Levelbereiche sind vorläufig; neue Forever-spezifische Dungeons und Live-API-Kompatibilität müssen getestet werden.
